@@ -1,0 +1,83 @@
+# Reusable multi-stage template - each service's pipeline just supplies
+# parameters. This is what lets every microservice deploy independently
+# without duplicating pipeline logic three times.
+parameters:
+  - name: serviceName        # e.g. CatalogService
+  - name: containerImageName # e.g. catalog-service
+  - name: acrName
+
+stages:
+  - stage: Build
+    jobs:
+      - job: BuildAndTest
+        pool: { vmImage: 'ubuntu-latest' }
+        steps:
+          - task: UseDotNet@2
+            inputs: { version: '8.0.x' }
+          - script: dotnet restore src/Services/${{ parameters.serviceName }}
+            displayName: Restore
+          - script: dotnet build src/Services/${{ parameters.serviceName }} --configuration Release --no-restore
+            displayName: Build
+          - script: dotnet test src/Services/${{ parameters.serviceName }} --configuration Release --no-build --logger trx
+            displayName: Test
+          - task: PublishTestResults@2
+            inputs: { testResultsFormat: 'VSTest', testResultsFiles: '**/*.trx' }
+
+  - stage: PublishImage
+    dependsOn: Build
+    jobs:
+      - job: DockerBuildPush
+        pool: { vmImage: 'ubuntu-latest' }
+        steps:
+          - task: Docker@2
+            inputs:
+              containerRegistry: '${{ parameters.acrName }}-connection'
+              repository: '${{ parameters.containerImageName }}'
+              command: buildAndPush
+              Dockerfile: 'src/Services/${{ parameters.serviceName }}/${{ parameters.serviceName }}.Api/Dockerfile'
+              buildContext: 'src/Services/${{ parameters.serviceName }}'
+              tags: |
+                $(Build.BuildId)
+                latest
+
+  - stage: DeployDev
+    dependsOn: PublishImage
+    jobs:
+      - deployment: DeployToDev
+        environment: 'flashdrop-dev'
+        pool: { vmImage: 'ubuntu-latest' }
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: AzureCLI@2
+                  inputs:
+                    azureSubscription: 'flashdrop-azure-connection'
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      az containerapp update \
+                        --name flashdrop-dev-$(echo ${{ parameters.containerImageName }} | cut -d'-' -f1) \
+                        --resource-group flashdrop-dev-rg \
+                        --image $(acrName).azurecr.io/${{ parameters.containerImageName }}:$(Build.BuildId)
+
+  - stage: DeployStaging
+    dependsOn: DeployDev
+    jobs:
+      - deployment: DeployToStaging
+        environment: 'flashdrop-staging' # configure a manual approval gate on this environment in Azure DevOps
+        pool: { vmImage: 'ubuntu-latest' }
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: AzureCLI@2
+                  inputs:
+                    azureSubscription: 'flashdrop-azure-connection'
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      az containerapp update \
+                        --name flashdrop-staging-$(echo ${{ parameters.containerImageName }} | cut -d'-' -f1) \
+                        --resource-group flashdrop-staging-rg \
+                        --image $(acrName).azurecr.io/${{ parameters.containerImageName }}:$(Build.BuildId)

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\InventoryService.Domain\InventoryService.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Cqrs.Abstractions\Cqrs.Abstractions.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\EventBus.Abstractions\EventBus.Abstractions.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\IntegrationEvents.Contracts\IntegrationEvents.Contracts.csproj" />
+  </ItemGroup>
+</Project>

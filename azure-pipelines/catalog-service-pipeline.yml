@@ -1,0 +1,13 @@
+trigger:
+  branches: { include: [main] }
+  paths: { include: ["src/Services/CatalogService/*", "src/BuildingBlocks/*"] }
+
+variables:
+  acrName: 'flashdropdevacr'
+
+extends:
+  template: service-pipeline-template.yml
+  parameters:
+    serviceName: 'CatalogService'
+    containerImageName: 'catalog-service'
+    acrName: '$(acrName)'

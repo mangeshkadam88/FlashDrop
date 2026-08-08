@@ -1,0 +1,7 @@
+{
+  "version": "2.0",
+  "logging": { "applicationInsights": { "samplingSettings": { "isEnabled": true } } },
+  "extensions": {
+    "serviceBus": { "maxConcurrentCalls": 32, "prefetchCount": 100 }
+  }
+}
